@@ -39,7 +39,7 @@ which also embeds the three GWT jars the bundle ships on its `Bundle-ClassPath`.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for the commit format, the branching model and the Eclipse
+Read [CONTRIBUTING.md](https://github.com/eclipse-kura/.github/blob/main/CONTRIBUTING.md) for the commit format, the branching model and the Eclipse
 Contributor Agreement. `NOTICE.md` lists the third-party content this repository ships or uses and
 is generated with the [Eclipse Dash License Tool](https://github.com/eclipse-dash/dash-licenses):
 the dependencies the notice of Eclipse Kura already declares are left out, as the file itself says.
