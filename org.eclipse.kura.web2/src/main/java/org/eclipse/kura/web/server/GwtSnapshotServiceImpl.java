@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.system.SystemService;
+import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.server.util.KuraExceptionHandler;
 import org.eclipse.kura.web.server.util.ServiceLocator;
 import org.eclipse.kura.web.shared.GwtKuraException;
@@ -90,9 +91,11 @@ public class GwtSnapshotServiceImpl extends OsgiRemoteServiceServlet implements 
             ServiceLocator locator = ServiceLocator.getInstance();
             ConfigurationService cs = locator.getService(ConfigurationService.class);
 
-            List<ComponentConfiguration> targetConfigurations = cs.getSnapshot(snapshot.getSnapshotId()).stream()
-                    .filter(config -> targetPids.contains(config.getPid()))
-                    .collect(Collectors.toList());
+            List<ComponentConfiguration> targetConfigurations = GwtServerUtil.getAvailableComponentConfigurations(
+                    cs,
+                    cs.getSnapshot(snapshot.getSnapshotId()).stream()
+                            .filter(config -> targetPids.contains(config.getPid()))
+                            .collect(Collectors.toList()));
 
             cs.applyConfigurations(targetConfigurations, true);
 
