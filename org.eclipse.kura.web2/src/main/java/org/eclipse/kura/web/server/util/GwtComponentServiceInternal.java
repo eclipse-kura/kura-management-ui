@@ -140,7 +140,7 @@ public class GwtComponentServiceInternal {
             for (GwtConfigComponent gwtCompConfig : gwtCompConfigs) {
                 componentConfigurations.add(getComponentConfiguration(cs, gwtCompConfig));
             }
-            cs.applyConfigurations(componentConfigurations);
+            cs.updateConfigurations(componentConfigurations);
         } catch (KuraException e) {
             KuraExceptionHandler.handle(e);
         }

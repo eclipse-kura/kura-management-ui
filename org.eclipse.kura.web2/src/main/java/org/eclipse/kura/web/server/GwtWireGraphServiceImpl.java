@@ -305,7 +305,7 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
 
         if (!additionalConfigs.isEmpty()) {
             ServiceLocator.applyToServiceOptionally(ConfigurationService.class, configurationService -> {
-                configurationService.applyConfigurations(additionalConfigs);
+                configurationService.updateConfigurations(additionalConfigs);
                 return (Void) null;
             });
         }

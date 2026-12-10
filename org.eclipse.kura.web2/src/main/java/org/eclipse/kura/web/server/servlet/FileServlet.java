@@ -535,7 +535,7 @@ public class FileServlet extends AuditServlet {
             ConfigurationService cs = locator.getService(ConfigurationService.class);
             List<ComponentConfiguration> configs = GwtServerUtil.getAvailableComponentConfigurations(cs, configImpls);
 
-            cs.applyConfigurations(configs);
+            cs.updateConfigurations(configs);
 
             //
             // Add an additional delay after the configuration update

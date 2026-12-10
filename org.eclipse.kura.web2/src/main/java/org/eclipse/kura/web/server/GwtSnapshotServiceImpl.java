@@ -97,7 +97,7 @@ public class GwtSnapshotServiceImpl extends OsgiRemoteServiceServlet implements 
                             .filter(config -> targetPids.contains(config.getPid()))
                             .collect(Collectors.toList()));
 
-            cs.applyConfigurations(targetConfigurations, true);
+            cs.updateConfigurations(targetConfigurations, true);
 
             //
             // Add an additional delay after the configuration update
