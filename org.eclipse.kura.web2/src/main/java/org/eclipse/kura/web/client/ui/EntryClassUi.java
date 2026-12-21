@@ -1003,7 +1003,7 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
 
                             @Override
                             public void onFailure(Throwable ex) {
-                                FailureHandler.showErrorMessage(MSGS.errorCreatingFactoryComponent());
+                                FailureHandler.handle(ex);
                             }
 
                             @Override

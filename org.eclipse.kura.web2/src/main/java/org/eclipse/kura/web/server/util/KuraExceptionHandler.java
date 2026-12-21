@@ -31,8 +31,7 @@ public class KuraExceptionHandler {
 
     public static void handle(Throwable t) throws GwtKuraException {
         if (isConfigurationRejection(t)) {
-            logger.warn("Configuration rejected: {}", t.getMessage());
-            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_UPDATE_REJECTED, t, describe((KuraException) t));
+            throw toGwtKuraException(t);
         }
 
         t.printStackTrace();
@@ -40,6 +39,15 @@ public class KuraExceptionHandler {
         // all others => log and throw internal error code
         logger.warn("RPC service non-application error", t);
         throw GwtKuraException.internalError(t, t.getLocalizedMessage());
+    }
+
+    public static GwtKuraException toGwtKuraException(final Throwable t) {
+        if (isConfigurationRejection(t)) {
+            logger.warn("Configuration rejected: {}", t.getMessage());
+            return new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_UPDATE_REJECTED, t, describe((KuraException) t));
+        }
+
+        return new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, t);
     }
 
     public static boolean isConfigurationRejection(final Throwable t) {
