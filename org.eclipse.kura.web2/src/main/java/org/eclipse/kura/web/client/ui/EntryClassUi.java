@@ -1008,7 +1008,7 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
 
                             @Override
                             public void onSuccess(Void result) {
-                                context.defer(2000, () -> fetchAvailableServices());
+                                context.defer(2000, EntryClassUi.this::fetchAvailableServices);
                             }
                         }));
             })));
