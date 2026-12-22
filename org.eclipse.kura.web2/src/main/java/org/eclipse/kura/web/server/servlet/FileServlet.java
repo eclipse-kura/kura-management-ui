@@ -17,7 +17,6 @@ package org.eclipse.kura.web.server.servlet;
 
 import static java.util.Objects.isNull;
 
-import com.google.gson.Gson;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +37,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.stream.Collectors;
 import org.apache.commons.fileupload2.core.DiskFileItem;
 import org.apache.commons.fileupload2.core.DiskFileItemFactory;
 import org.apache.commons.fileupload2.core.FileUploadByteCountLimitException;
@@ -54,12 +52,10 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.command.PasswordCommandService;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
+import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.XmlComponentConfigurations;
 import org.eclipse.kura.executor.UnprivilegedExecutorService;
 import org.eclipse.kura.marshalling.Unmarshaller;
-import org.eclipse.kura.rest.configuration.api.ComponentConfigurationList;
-import org.eclipse.kura.rest.configuration.api.DTOUtil;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.util.service.ServiceUtil;
 import org.eclipse.kura.util.zip.UnZip;
@@ -67,7 +63,10 @@ import org.eclipse.kura.web.server.KuraRemoteServiceServlet;
 import org.eclipse.kura.web.server.RequiredPermissions.Mode;
 import org.eclipse.kura.web.server.util.AssetConfigValidator;
 import org.eclipse.kura.web.server.util.GwtFeatureUtil;
+import org.eclipse.kura.web.server.util.JsonSnapshotReader;
+import org.eclipse.kura.web.server.util.KuraExceptionHandler;
 import org.eclipse.kura.web.server.util.ServiceLocator;
+import org.eclipse.kura.web.shared.FileUploadErrors;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.GwtSafeHtmlUtils;
 import org.eclipse.kura.web.shared.KuraPermission;
@@ -201,7 +200,7 @@ public class FileServlet extends AuditServlet {
 
         if (reqPathInfo.equals("/configuration/snapshot")) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] {KuraPermission.ADMIN});
-            this.uploadGuard.handle(req, resp, () -> doPostConfigurationSnapshot(req));
+            this.uploadGuard.handle(req, resp, () -> doPostConfigurationSnapshot(req, resp));
         } else if (reqPathInfo.equals("/command")
                 && GwtFeatureUtil.getSupportedFeatures().isCommandServiceAvailable()) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] {KuraPermission.DEVICE});
@@ -463,7 +462,33 @@ public class FileServlet extends AuditServlet {
         }
     }
 
-    private void doPostConfigurationSnapshot(HttpServletRequest req) throws ServletException, IOException {
+    private void doPostConfigurationSnapshot(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        try {
+            applyConfigurationSnapshot(req);
+        } catch (SnapshotRejectedException e) {
+            reportSnapshotFailure(
+                    resp, HttpServletResponse.SC_BAD_REQUEST, FileUploadErrors.snapshotNotApplied(e.getMessage()));
+        } catch (SnapshotPartiallyAppliedException e) {
+            reportSnapshotFailure(
+                    resp,
+                    HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    FileUploadErrors.snapshotPartiallyApplied(e.getMessage()));
+        } catch (ServletException e) {
+            reportSnapshotFailure(
+                    resp,
+                    HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    FileUploadErrors.snapshotNotApplied(e.getMessage()));
+        }
+    }
+
+    private static void reportSnapshotFailure(HttpServletResponse resp, int status, String failure) throws IOException {
+        resp.setStatus(status);
+        resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        resp.getWriter().write(GwtSafeHtmlUtils.htmlEscape(failure));
+    }
+
+    private void applyConfigurationSnapshot(HttpServletRequest req) throws ServletException, IOException {
 
         UploadRequest upload = new UploadRequest(this.diskFileItemFactory);
 
@@ -546,6 +571,23 @@ public class FileServlet extends AuditServlet {
             if (delay > 0) {
                 Thread.sleep(delay);
             }
+        } catch (KuraPartialConfigurationUpdateException e) {
+            logger.error("Error applying the configuration snapshot, components not updated: {}", e.getFailedPids());
+
+            final String failedPids = String.join(", ", e.getFailedPids());
+
+            if (configImpls.stream().map(ComponentConfiguration::getPid).allMatch(e.getFailedPids()::contains)) {
+                throw new SnapshotRejectedException("no component could be updated: " + failedPids);
+            }
+
+            throw new SnapshotPartiallyAppliedException(failedPids);
+        } catch (KuraException e) {
+            if (KuraExceptionHandler.isConfigurationRejection(e)) {
+                logger.error("Configuration snapshot rejected: {}", e.getMessage());
+                throw new SnapshotRejectedException(KuraExceptionHandler.describe(e));
+            }
+            logger.error("Error updating device configuration", e);
+            throw new ServletException("Error updating device configuration");
         } catch (Exception e) {
             logger.error("Error updating device configuration");
             throw new ServletException("Error updating device configuration");
@@ -556,23 +598,18 @@ public class FileServlet extends AuditServlet {
         XmlComponentConfigurations xmlConfigs;
         try {
             xmlConfigs = unmarshal(xmlString, XmlComponentConfigurations.class);
-        } catch (Exception e) {
-            throw new ServletException("Error unmarshaling device configuration");
+        } catch (KuraException e) {
+            throw new ServletException(e.getMessage());
         }
         return xmlConfigs.getConfigurations();
     }
 
     private List<ComponentConfiguration> parseJsonSnapshot(String jsonString) throws ServletException {
-        final ComponentConfigurationList configs;
         try {
-            configs = new Gson().fromJson(jsonString, ComponentConfigurationList.class);
-        } catch (Exception e) {
-            throw new ServletException("Error unmarshaling device configuration");
+            return JsonSnapshotReader.read(jsonString);
+        } catch (KuraException e) {
+            throw new ServletException(e.getMessage());
         }
-        return configs.getConfigs().stream()
-                .map(c -> new ComponentConfigurationImpl(
-                        c.getPid(), null, DTOUtil.dtosToConfigurationProperties(c.getProperties())))
-                .collect(Collectors.toList());
     }
 
     static long getFileUploadSizeMax() {
@@ -643,6 +680,9 @@ public class FileServlet extends AuditServlet {
                         .getService(unmarshallerSR);
                 result = unmarshaller.unmarshal(xmlString, clazz);
             }
+        } catch (KuraException e) {
+            logger.warn("Failed to read the uploaded configuration: {}", e.getMessage());
+            throw e;
         } catch (Exception e) {
             logger.warn("Failed to extract persisted configuration.");
         } finally {
@@ -652,6 +692,24 @@ public class FileServlet extends AuditServlet {
             throw new KuraException(KuraErrorCode.DECODER_ERROR, "configuration");
         }
         return result;
+    }
+
+    private static final class SnapshotPartiallyAppliedException extends ServletException {
+
+        private static final long serialVersionUID = 1L;
+
+        SnapshotPartiallyAppliedException(final String failedPids) {
+            super(failedPids);
+        }
+    }
+
+    private static final class SnapshotRejectedException extends ServletException {
+
+        private static final long serialVersionUID = 1L;
+
+        SnapshotRejectedException(final String message) {
+            super(message);
+        }
     }
 }
 

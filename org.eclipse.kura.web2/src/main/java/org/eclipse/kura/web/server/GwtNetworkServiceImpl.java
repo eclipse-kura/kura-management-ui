@@ -37,6 +37,7 @@ import org.eclipse.kura.net.status.NetworkInterfaceType;
 import org.eclipse.kura.web.server.net2.configuration.NetworkConfigurationServiceAdapter;
 import org.eclipse.kura.web.server.net2.status.NetworkStatusServiceAdapter;
 import org.eclipse.kura.web.server.util.GwtServerUtil;
+import org.eclipse.kura.web.server.util.KuraExceptionHandler;
 import org.eclipse.kura.web.server.util.ServiceLocator;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
@@ -86,7 +87,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
 
             adapter.updateConfiguration(config);
         } catch (GwtKuraException | KuraException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 
@@ -399,7 +400,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
             properties.put(openPortsPropName, openPorts.toString());
             configurationService.updateConfiguration(FIREWALL_IPV4_CONFIGURATION_SERVICE_PID, properties, true);
         } catch (KuraException | UnknownHostException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 
@@ -445,7 +446,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
             properties.put(openPortsPropName, openPorts.toString());
             configurationService.updateConfiguration(FIREWALL_IPV6_CONFIGURATION_SERVICE_PID, properties, true);
         } catch (KuraException | UnknownHostException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 
@@ -495,7 +496,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
             properties.put(portForwardingPropName, portForwarding.toString());
             configurationService.updateConfiguration(FIREWALL_IPV4_CONFIGURATION_SERVICE_PID, properties, true);
         } catch (KuraException | UnknownHostException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 
@@ -545,7 +546,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
             properties.put(portForwardingPropName, portForwarding.toString());
             configurationService.updateConfiguration(FIREWALL_IPV6_CONFIGURATION_SERVICE_PID, properties, true);
         } catch (KuraException | UnknownHostException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 
@@ -587,7 +588,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
             properties.put(natPropName, nat.toString());
             configurationService.updateConfiguration(FIREWALL_IPV4_CONFIGURATION_SERVICE_PID, properties, true);
         } catch (KuraException | UnknownHostException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 
@@ -629,7 +630,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
             properties.put(natPropName, nat.toString());
             configurationService.updateConfiguration(FIREWALL_IPV6_CONFIGURATION_SERVICE_PID, properties, true);
         } catch (KuraException | UnknownHostException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
+            throw KuraExceptionHandler.toGwtKuraException(e);
         }
     }
 

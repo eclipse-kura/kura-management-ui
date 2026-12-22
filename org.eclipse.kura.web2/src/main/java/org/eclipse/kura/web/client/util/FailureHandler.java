@@ -99,6 +99,9 @@ public class FailureHandler {
                 case PASSWORD_NEVER_SET:
                     errorMessageBuilder.append(MSGS.passwordNeverSetError());
                     break;
+                case CONFIGURATION_UPDATE_REJECTED:
+                    errorMessageBuilder.append(MSGS.configurationUpdateRejected(getFirstArgument(gee)));
+                    break;
                 default:
                     errorMessageBuilder.append(MSGS.genericError());
             }
@@ -135,6 +138,18 @@ public class FailureHandler {
             return true;
         }
 
+        final String snapshotFailure = FileUploadErrors.parseSnapshotNotApplied(uploadResponse);
+        if (snapshotFailure != null) {
+            showErrorMessage(MSGS.error(), MSGS.snapshotNotApplied(snapshotFailure), null);
+            return true;
+        }
+
+        final String notUpdatedComponents = FileUploadErrors.parseSnapshotPartiallyApplied(uploadResponse);
+        if (notUpdatedComponents != null) {
+            showErrorMessage(MSGS.warning(), MSGS.snapshotPartiallyApplied(notUpdatedComponents), null);
+            return true;
+        }
+
         long maxSizeBytes = FileUploadErrors.parseSizeLimitExceeded(uploadResponse);
         if (maxSizeBytes < 0) {
             return false;
@@ -142,6 +157,12 @@ public class FailureHandler {
 
         showErrorMessage(MSGS.error(), MSGS.fileUploadSizeLimitExceeded(String.valueOf(maxSizeBytes)), null);
         return true;
+    }
+
+    private static String getFirstArgument(final GwtKuraException exception) {
+        final String[] arguments = exception.getArguments();
+
+        return arguments != null && arguments.length > 0 && arguments[0] != null ? arguments[0] : "";
     }
 
     public static void setBackend(final Backend backend) {
