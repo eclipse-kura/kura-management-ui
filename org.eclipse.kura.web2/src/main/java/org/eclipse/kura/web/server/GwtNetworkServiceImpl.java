@@ -662,7 +662,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         return result;
     }
 
-    private static GwtFirewallOpenPortEntry convertToGwtFirewallOpenPortEntry(
+    static GwtFirewallOpenPortEntry convertToGwtFirewallOpenPortEntry(
             FirewallOpenPortConfigIP<? extends IPAddress> firewallOpenPortConfigIP) {
         GwtFirewallOpenPortEntry entry = new GwtFirewallOpenPortEntry();
         if (firewallOpenPortConfigIP.getPortRange() != null) {
@@ -681,7 +681,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         return entry;
     }
 
-    private static GwtFirewallPortForwardEntry convertToGwtFirewallPortForwardEntry(
+    static GwtFirewallPortForwardEntry convertToGwtFirewallPortForwardEntry(
             FirewallPortForwardConfigIP<? extends IPAddress> firewallPortForwardConfigIP) {
         GwtFirewallPortForwardEntry entry = new GwtFirewallPortForwardEntry();
         entry.setInboundInterface(firewallPortForwardConfigIP.getInboundInterface());
@@ -699,7 +699,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         return entry;
     }
 
-    private static GwtFirewallNatEntry convertToGwtFirewallNatEntry(FirewallNatConfig firewallNatConfig) {
+    static GwtFirewallNatEntry convertToGwtFirewallNatEntry(FirewallNatConfig firewallNatConfig) {
         GwtFirewallNatEntry entry = new GwtFirewallNatEntry();
         entry.setInInterface(firewallNatConfig.getSourceInterface());
         entry.setOutInterface(firewallNatConfig.getDestinationInterface());
