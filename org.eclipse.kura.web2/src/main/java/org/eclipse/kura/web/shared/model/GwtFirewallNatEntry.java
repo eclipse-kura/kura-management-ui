@@ -72,6 +72,46 @@ public class GwtFirewallNatEntry extends KuraBaseModel implements Serializable {
         set("masquerade", masquerade);
     }
 
+    public String getOrigin() {
+        return get("origin");
+    }
+
+    public void setOrigin(String origin) {
+        set("origin", origin);
+    }
+
+    public String getRawRule() {
+        return get("rawRule");
+    }
+
+    public void setRawRule(String rawRule) {
+        set("rawRule", rawRule);
+    }
+
+    public boolean isReadOnly() {
+        return getOrigin() != null;
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder output = new StringBuilder();
+        output.append("inInterface : ").append(getInInterface());
+        output.append(" ");
+        output.append("outInterface : ").append(getOutInterface());
+        output.append(" ");
+        output.append("protocol : ").append(getProtocol());
+        output.append(" ");
+        output.append("sourceNetwork : ").append(getSourceNetwork());
+        output.append(" ");
+        output.append("destinationNetwork : ").append(getDestinationNetwork());
+        output.append(" ");
+        output.append("masquerade : ").append(getMasquerade());
+        output.append(" ");
+        output.append("origin : ").append(getOrigin());
+
+        return output.toString();
+    }
+
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof GwtFirewallNatEntry other)) {
