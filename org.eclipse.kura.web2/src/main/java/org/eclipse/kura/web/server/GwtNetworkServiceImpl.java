@@ -20,8 +20,10 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.core.net.ExternalFirewallRule;
 import org.eclipse.kura.net.IPAddress;
 import org.eclipse.kura.net.NetConfig;
 import org.eclipse.kura.net.admin.FirewallConfigurationService;
@@ -40,6 +42,7 @@ import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.server.util.ServiceLocator;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
+import org.eclipse.kura.web.shared.model.GwtFirewallExternalRule;
 import org.eclipse.kura.web.shared.model.GwtFirewallNatEntry;
 import org.eclipse.kura.web.shared.model.GwtFirewallOpenPortEntry;
 import org.eclipse.kura.web.shared.model.GwtFirewallPortForwardEntry;
@@ -191,24 +194,22 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
 
         try {
             List<NetConfig> firewallConfigs = fcs.getFirewallConfiguration().getConfigs();
-            if (firewallConfigs == null || firewallConfigs.isEmpty()) {
-                return new ArrayList<>();
-            }
-            for (NetConfig netConfig : firewallConfigs) {
-                if (!(netConfig instanceof FirewallOpenPortConfigIP4 firewallOpenPortConfigIP4)) {
-                    continue;
+            if (firewallConfigs != null && !firewallConfigs.isEmpty()) {
+                for (NetConfig netConfig : firewallConfigs) {
+                    if (!(netConfig instanceof FirewallOpenPortConfigIP4 firewallOpenPortConfigIP4)) {
+                        continue;
+                    }
+                    logger.debug(
+                            "findDeviceFirewallOpenPorts() :: adding new Open Port Entry: {}",
+                            firewallOpenPortConfigIP4.getPort());
+                    gwtOpenPortEntries.add(convertToGwtFirewallOpenPortEntry(firewallOpenPortConfigIP4));
                 }
-                logger.debug(
-                        "findDeviceFirewallOpenPorts() :: adding new Open Port Entry: {}",
-                        firewallOpenPortConfigIP4.getPort());
-                gwtOpenPortEntries.add(convertToGwtFirewallOpenPortEntry(firewallOpenPortConfigIP4));
             }
-
-            return new ArrayList<>(gwtOpenPortEntries);
 
         } catch (KuraException e) {
             throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
         }
+        return appendExternal(new ArrayList<>(gwtOpenPortEntries), fcs, FirewallExternalRulesConverter::toGwtOpenPorts);
     }
 
     @Override
@@ -220,28 +221,27 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
                 Optional.ofNullable(ServiceLocator.getInstance().getService(FirewallConfigurationServiceIPv6.class));
         List<GwtFirewallOpenPortEntry> gwtOpenPortEntries = new ArrayList<>();
 
-        if (!fcs.isPresent()) {
-            return new ArrayList<>();
-        }
-        try {
-            List<NetConfig> firewallConfigs =
-                    fcs.get().getFirewallConfiguration().getConfigs();
-            if (firewallConfigs == null || firewallConfigs.isEmpty()) {
-                return new ArrayList<>();
-            }
-            for (NetConfig netConfig : firewallConfigs) {
-                if (!(netConfig instanceof FirewallOpenPortConfigIP6 firewallOpenPortConfigIP6)) {
-                    continue;
+        if (fcs.isPresent()) {
+            try {
+                List<NetConfig> firewallConfigs =
+                        fcs.get().getFirewallConfiguration().getConfigs();
+                if (firewallConfigs != null && !firewallConfigs.isEmpty()) {
+                    for (NetConfig netConfig : firewallConfigs) {
+                        if (!(netConfig instanceof FirewallOpenPortConfigIP6 firewallOpenPortConfigIP6)) {
+                            continue;
+                        }
+                        logger.debug(
+                                "findDeviceFirewallOpenPorts() :: adding new Open Port Entry: {}",
+                                firewallOpenPortConfigIP6.getPort());
+                        gwtOpenPortEntries.add(convertToGwtFirewallOpenPortEntry(firewallOpenPortConfigIP6));
+                    }
                 }
-                logger.debug(
-                        "findDeviceFirewallOpenPorts() :: adding new Open Port Entry: {}",
-                        firewallOpenPortConfigIP6.getPort());
-                gwtOpenPortEntries.add(convertToGwtFirewallOpenPortEntry(firewallOpenPortConfigIP6));
+            } catch (KuraException e) {
+                throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
             }
-        } catch (KuraException e) {
-            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
         }
-        return new ArrayList<>(gwtOpenPortEntries);
+        return appendExternal(
+                new ArrayList<>(gwtOpenPortEntries), fcs.orElse(null), FirewallExternalRulesConverter::toGwtOpenPorts);
 
         // if (isNet2()) {
         // return org.eclipse.kura.web.server.net2.GwtNetworkServiceImpl.findDeviceFirewallOpenPortsIPv6();
@@ -269,11 +269,11 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
                 }
             }
 
-            return new ArrayList<>(gwtPortForwardEntries);
-
         } catch (KuraException e) {
             throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
         }
+        return appendExternal(
+                new ArrayList<>(gwtPortForwardEntries), fcs, FirewallExternalRulesConverter::toGwtPortForwards);
     }
 
     @Override
@@ -302,7 +302,10 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
                 throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
             }
         }
-        return new ArrayList<>(gwtPortForwardEntries);
+        return appendExternal(
+                new ArrayList<>(gwtPortForwardEntries),
+                fcs.orElse(null),
+                FirewallExternalRulesConverter::toGwtPortForwards);
     }
 
     @Override
@@ -323,11 +326,10 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
                 }
             }
 
-            return new ArrayList<>(gwtNatEntries);
-
         } catch (KuraException e) {
             throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
         }
+        return appendExternal(new ArrayList<>(gwtNatEntries), fcs, FirewallExternalRulesConverter::toGwtNats);
     }
 
     @Override
@@ -354,7 +356,54 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
                 throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
             }
         }
-        return new ArrayList<>(gwtNatEntries);
+        return appendExternal(
+                new ArrayList<>(gwtNatEntries), fcs.orElse(null), FirewallExternalRulesConverter::toGwtNats);
+    }
+
+    @Override
+    public List<GwtFirewallExternalRule> findDeviceFirewallExternalRules(GwtXSRFToken xsrfToken)
+            throws GwtKuraException {
+        checkXSRFToken(xsrfToken);
+
+        FirewallConfigurationService fcs = ServiceLocator.getInstance().getService(FirewallConfigurationService.class);
+        return externalRules(fcs);
+    }
+
+    @Override
+    public List<GwtFirewallExternalRule> findDeviceFirewallExternalRulesIPv6(GwtXSRFToken xsrfToken)
+            throws GwtKuraException {
+        checkXSRFToken(xsrfToken);
+
+        Optional<FirewallConfigurationServiceIPv6> fcs =
+                Optional.ofNullable(ServiceLocator.getInstance().getService(FirewallConfigurationServiceIPv6.class));
+        return externalRules(fcs.orElse(null));
+    }
+
+    static List<GwtFirewallExternalRule> externalRules(FirewallConfigurationService fcs) {
+        return FirewallExternalRulesConverter.toGwtExternalRules(fetchExternalRules(fcs));
+    }
+
+    static <T> List<T> appendExternal(
+            List<T> kura, FirewallConfigurationService fcs, Function<List<ExternalFirewallRule>, List<T>> converter) {
+        List<T> result = new ArrayList<>();
+        if (kura != null) {
+            result.addAll(kura);
+        }
+        result.addAll(converter.apply(fetchExternalRules(fcs)));
+        return result;
+    }
+
+    private static List<ExternalFirewallRule> fetchExternalRules(FirewallConfigurationService fcs) {
+        if (fcs == null) {
+            return new ArrayList<>();
+        }
+        try {
+            List<ExternalFirewallRule> rules = fcs.getExternalRules();
+            return rules == null ? new ArrayList<>() : rules;
+        } catch (KuraException | RuntimeException e) {
+            logger.warn("Failed to read external firewall rules", e);
+            return new ArrayList<>();
+        }
     }
 
     @Override
@@ -368,7 +417,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         StringBuilder openPorts = new StringBuilder();
 
         try {
-            for (GwtFirewallOpenPortEntry entry : entries) {
+            for (GwtFirewallOpenPortEntry entry : FirewallExternalRulesConverter.kuraOnly(entries)) {
                 openPorts.append(entry.getPortRange()).append(",");
                 openPorts.append(entry.getProtocol()).append(",");
                 if (entry.getPermittedNetwork() == null
@@ -414,7 +463,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         StringBuilder openPorts = new StringBuilder();
 
         try {
-            for (GwtFirewallOpenPortEntry entry : entries) {
+            for (GwtFirewallOpenPortEntry entry : FirewallExternalRulesConverter.kuraOnly(entries)) {
                 openPorts.append(entry.getPortRange()).append(",");
                 openPorts.append(entry.getProtocol()).append(",");
                 if (entry.getPermittedNetwork() == null
@@ -460,7 +509,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         StringBuilder portForwarding = new StringBuilder();
 
         try {
-            for (GwtFirewallPortForwardEntry entry : entries) {
+            for (GwtFirewallPortForwardEntry entry : FirewallExternalRulesConverter.kuraOnly(entries)) {
                 portForwarding.append(entry.getInboundInterface()).append(",");
                 portForwarding.append(entry.getOutboundInterface()).append(",");
                 portForwarding
@@ -510,7 +559,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         StringBuilder portForwarding = new StringBuilder();
 
         try {
-            for (GwtFirewallPortForwardEntry entry : entries) {
+            for (GwtFirewallPortForwardEntry entry : FirewallExternalRulesConverter.kuraOnly(entries)) {
                 portForwarding.append(entry.getInboundInterface()).append(",");
                 portForwarding.append(entry.getOutboundInterface()).append(",");
                 portForwarding
@@ -560,7 +609,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         StringBuilder nat = new StringBuilder();
 
         try {
-            for (GwtFirewallNatEntry entry : entries) {
+            for (GwtFirewallNatEntry entry : FirewallExternalRulesConverter.kuraOnly(entries)) {
                 nat.append(entry.getInInterface()).append(",");
                 nat.append(entry.getOutInterface()).append(",");
                 nat.append(entry.getProtocol()).append(",");
@@ -602,7 +651,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         StringBuilder nat = new StringBuilder();
 
         try {
-            for (GwtFirewallNatEntry entry : entries) {
+            for (GwtFirewallNatEntry entry : FirewallExternalRulesConverter.kuraOnly(entries)) {
                 nat.append(entry.getInInterface()).append(",");
                 nat.append(entry.getOutInterface()).append(",");
                 nat.append(entry.getProtocol()).append(",");
